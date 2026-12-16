@@ -33,3 +33,19 @@ def metrics(name:str):
 @app.get("/health")
 def health():
     return {"status":"ok"}
+
+from pathlib import Path
+from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse
+
+class Question(BaseModel):
+    question: str = Field(min_length=1,max_length=500)
+
+@app.post("/ask",dependencies=[Depends(authorize)])
+def ask(body:Question):
+    from analytics.assistant import answer
+    return answer(body.question)
+
+@app.get("/")
+def portal():
+    return FileResponse(Path(__file__).parent/"portal/index.html")
