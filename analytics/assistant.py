@@ -1,6 +1,7 @@
 """Local retrieval and grounded answer generation; never executes user SQL."""
 import re
 from analytics.api import query
+from analytics.llm import summarize
 DOCUMENTS={
  "quality":"quality rejected pipeline ingestion validation quarantine errors accepted records",
  "regions":"region regional province geographic exposure location distribution",
@@ -24,4 +25,4 @@ def answer(question):
     if score < 0.35 or score-ranked[1][0] < 0.15:
         return {"answer":"Unsupported or ambiguous question. Ask about monthly activity, regions, totals or data quality."}
     rows=query(metric)
-    return {"source":"analytics."+metric,"citations":[{"id":metric,"description":DOCUMENTS[metric],"source":"approved warehouse metric"}],"synthetic":True,"rows":rows,"answer":f"Retrieved {len(rows)} rows from the approved {metric} metric. Values are synthetic."}
+    return {"source":"analytics."+metric,"citations":[{"id":metric,"description":DOCUMENTS[metric],"source":"approved warehouse metric"}],"synthetic":True,"rows":rows,"answer":summarize(metric,rows,f"Retrieved {len(rows)} rows from the approved {metric} metric. Values are synthetic.")}
