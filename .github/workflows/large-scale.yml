@@ -1,0 +1,54 @@
+name: Million transaction verification
+on:
+  push:
+    branches: [feature/finsight-ai]
+    paths: ['.github/workflows/large-scale.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: finsight_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ANALYTICS_DATABASE_URL: postgresql://test:test@localhost:5432/finsight_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pip install -r analytics/requirements-spark.txt
+      - name: Generate and ingest
+        run: |
+          mkdir -p data/processed
+          time python -m analytics.generate --size large
+          time python -m analytics.pipeline
+      - name: Reconcile warehouse
+        run: |
+          python - <<'PY'
+          import os,json,psycopg
+          with psycopg.connect(os.environ["ANALYTICS_DATABASE_URL"]) as conn:
+              counts={t:conn.execute("SELECT count(*) FROM analytics."+t).fetchone()[0] for t in ("dim_customer","dim_account","fact_transactions")}
+          print(counts)
+          assert counts=={"dim_customer":25000,"dim_account":40000,"fact_transactions":1000000}
+          with open("data/processed/large-reconciliation.json","w") as f: json.dump(counts,f)
+          PY
+      - run: python -m analytics.benchmark data/synthetic/transactions.csv | tee data/processed/large-benchmark.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: million-transaction-evidence
+          path: data/processed/
