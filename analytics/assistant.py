@@ -2,6 +2,7 @@
 import re
 from analytics.api import query
 from analytics.llm import summarize
+from analytics.semantic import similarities as neural_similarities
 DOCUMENTS={
  "quality":"quality rejected pipeline ingestion validation quarantine errors accepted records",
  "regions":"region regional province geographic exposure location distribution",
@@ -20,6 +21,9 @@ def answer(question):
     if q & {"delete","drop","update","insert","password","secret","truncate","alter","grant","revoke"}:
         return {"answer":"Only approved read-only synthetic metrics are supported."}
     similarities=cosine_similarity(VECTORIZER.transform([question]),VECTORS)[0]
+    neural=neural_similarities(question,[DOCUMENTS[n] for n in NAMES])
+    if neural is not None:
+        similarities=0.5*similarities+0.5*neural
     ranked=sorted(((len(q & tokens(DOCUMENTS[name]))+float(similarities[i]),name) for i,name in enumerate(NAMES)),reverse=True)
     score,metric=ranked[0]
     if score < 0.35 or score-ranked[1][0] < 0.15:
