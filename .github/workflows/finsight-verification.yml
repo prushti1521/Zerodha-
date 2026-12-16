@@ -1,0 +1,62 @@
+name: FinSight verification
+on:
+  push:
+    branches: [feature/finsight-ai]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analytics:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: finsight_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ANALYTICS_DATABASE_URL: postgresql://test:test@localhost:5432/finsight_test
+      ANALYTICS_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/finsight_test
+      ANALYTICS_API_KEY: ci-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r analytics/requirements-spark.txt pip-audit
+      - run: python -m unittest discover -s analytics/tests -v
+      - run: python -m analytics.generate --size small
+      - run: python -m analytics.pipeline
+      - run: python -m analytics.run_evaluation
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python -m analytics.benchmark data/synthetic/transactions.csv > data/processed/spark-benchmark.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finsight-evidence
+          path: data/processed/
+      - run: pip-audit
+  node-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend, frontend, dashboard]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+        working-directory: ${{ matrix.package }}
+      - run: npm audit --audit-level=high
+        working-directory: ${{ matrix.package }}
