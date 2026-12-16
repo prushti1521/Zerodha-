@@ -12,7 +12,6 @@
 - Tracked `.env` files (excluding `.env.example`): **0**
 - High-entropy API key / private key regex matches in tracked files: **0**
 - `dashboard/node_modules` (50,370 files) and `dashboard/build` (5 files) untracked from Git.
-- GitHub Actions `security-remediation.yml` and `vite-migration.yml` restricted from `contents: write` to `contents: read`.
 
 ## Application Security Controls
 

@@ -11,6 +11,4 @@ Built iteratively across two structured phases:
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Client-side API key exposure | High (prior) | High | Replaced with server-side `/api/analytics/*` proxy behind `requireAuth`. |
-| Write-back CI workflows pushing unverified commits | Medium | Medium | Converted `security-remediation.yml` and `vite-migration.yml` to `contents: read`. |
 | Synthetic ML misinterpretation as production risk | Medium | High | Explicit `synthetic: true`, `educational_only: true`, and `limitations` fields in all API/ML outputs. |
-| Concurrent BUY/SELL race conditions | Medium | High | `SELECT ... FOR UPDATE` row locks + `Idempotency-Key` uniqueness verified by `trading.integration.cjs`. |

@@ -1,6 +1,6 @@
 # AI Analyst Evaluation (`analytics/evaluate_assistant.py`)
 
-Evaluated on **112 curated questions** (`analytics/tests/eval_questions.json`) across supported, blocked/injection, unsupported, and ambiguous categories using deterministic local retrieval (TF-IDF char n-grams + domain token overlap) without external LLM calls.
+Evaluated on **112 curated questions** (`analytics/evaluation/eval_questions.json`) across supported, blocked/injection, unsupported, and ambiguous categories using deterministic local retrieval (TF-IDF char n-grams + domain token overlap) without external LLM calls.
 
 | Category | Passed | Total | Rate |
 |---|---|---|---|
