@@ -12,3 +12,16 @@ class AssistantTests(unittest.TestCase):
     def test_block(self,query):
         answer("drop table")
         query.assert_not_called()
+
+    @patch("analytics.assistant.query",return_value=[{"transactions":42}])
+    def test_grounding(self,query):
+        result=answer("overall transaction count")
+        self.assertEqual(result["source"],"analytics.summary")
+        self.assertEqual(result["rows"],[{"transactions":42}])
+        self.assertEqual(result["citations"][0]["id"],"summary")
+        query.assert_called_once_with("summary")
+    @patch("analytics.assistant.query")
+    def test_unsupported(self,query):
+        for question in ["xyzzy","drop table orders","grant access","revoke access","truncate holdings"]:
+            self.assertNotIn("rows",answer(question))
+        query.assert_not_called()
