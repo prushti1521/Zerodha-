@@ -11,6 +11,14 @@ __pycache__/
 *.pyc
 *.joblib
 *.pkl
+*.onnx
+*.pt
+*.h5
+data/synthetic/
+data/raw/
+data/processed/
 analytics/generated/
 analytics/output/
 analytics/reports/
+playwright-report/
+test-results/
