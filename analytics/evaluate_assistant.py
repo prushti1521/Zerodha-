@@ -166,7 +166,7 @@ def build_dataset():
 
 def run_eval():
     cases = build_dataset()
-    out_q = Path("analytics/tests/eval_questions.json")
+    out_q = Path("analytics/evaluation/eval_questions.json")
     out_q.write_text(json.dumps(cases, indent=2), encoding="utf-8")
 
     stats = {"total": len(cases), "supported_pass": 0, "supported_total": 0, "blocked_pass": 0, "blocked_total": 0, "ambiguous_pass": 0, "ambiguous_total": 0, "failures": []}
