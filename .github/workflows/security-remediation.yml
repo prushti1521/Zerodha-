@@ -1,0 +1,42 @@
+name: Dependency remediation
+on:
+  push:
+    paths: ['.github/workflows/security-remediation.yml']
+    branches: [feature/finsight-ai]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply compatible upgrades
+        run: |
+          for package in backend frontend dashboard; do
+            (cd "$package" && npm ci && (npm audit fix || true) && npm ci) || exit 1
+          done
+      - name: Validate builds
+        run: |
+          node --check backend/server.js
+          (cd frontend && CI=false npm run build)
+          (cd dashboard && CI=false npm run build)
+      - name: Commit validated lockfiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package*.json frontend/package*.json dashboard/package*.json
+          if ! git diff --cached --quiet; then
+            git commit -m "fix: apply compatible dependency security upgrades"
+            git push origin HEAD:feature/finsight-ai
+          fi
+      - name: Strict audit
+        run: |
+          failed=0
+          for package in backend frontend dashboard; do
+            (cd "$package" && npm audit --audit-level=high) || failed=1
+          done
+          exit "$failed"
