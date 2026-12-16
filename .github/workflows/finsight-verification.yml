@@ -43,6 +43,12 @@ jobs:
             if curl -fsS http://127.0.0.1:8000/health; then break; fi
             sleep 1
           done
+          npm ci --prefix dashboard
+          npm run start --prefix dashboard > /tmp/dashboard.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/analyst; then break; fi
+            sleep 1
+          done
           npx playwright test analytics/tests/browser.spec.js
       - run: python -m analytics.run_evaluation
       - uses: actions/setup-java@v4
