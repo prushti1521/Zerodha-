@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+coverage/
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+*.pyc
+*.joblib
+*.pkl
+analytics/generated/
+analytics/output/
+analytics/reports/
