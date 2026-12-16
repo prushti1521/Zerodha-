@@ -1,4 +1,4 @@
-# FinSight AI — Financial Analytics, Risk Intelligence & Demo Trading Platform
+# FinSight AI — Financial Intelligence & Trading Platform
 
 A unified full-stack portfolio platform combining a **demo brokerage trading application** (React + Express + PostgreSQL) with **FinSight AI**, an isolated **financial data engineering, warehouse analytics, machine learning, BI reporting, and grounded AI analyst** platform operating strictly on synthetic Canadian banking data.
 

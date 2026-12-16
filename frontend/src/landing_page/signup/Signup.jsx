@@ -35,7 +35,7 @@ const Signup = ({ initialMode = "signup" }) => {
 	return (
 		<main className="auth-page">
 			<section className="auth-panel" aria-labelledby="auth-heading">
-				<p className="auth-eyebrow">ZERODHA ACCOUNT</p>
+				<p className="auth-eyebrow">FINSIGHT AI ACCOUNT</p>
 				<h1 id="auth-heading">{isSigningIn ? "Welcome back" : "Create your account"}</h1>
 				<p className="auth-intro">
 					{isSigningIn ? "Sign in to continue to your dashboard." : "Start with your name, email, and a password."}
@@ -61,7 +61,7 @@ const Signup = ({ initialMode = "signup" }) => {
 					</button>
 				</form>
 				<p className="auth-switch">
-					{isSigningIn ? "New to Zerodha?" : "Already have an account?"}{" "}
+					{isSigningIn ? "New to FinSight AI?" : "Already have an account?"}{" "}
 					<Link to={isSigningIn ? "/signup" : "/signin"} onClick={() => setMode(isSigningIn ? "signup" : "signin")}>
 						{isSigningIn ? "Create an account" : "Sign in"}
 					</Link>
