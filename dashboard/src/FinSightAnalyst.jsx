@@ -96,6 +96,7 @@ export default function FinSightAnalyst({ user = null }) {
   const [error, setError] = useState("");
   const [metrics, setMetrics] = useState({});
   const [mlSummary, setMlSummary] = useState(null);
+  const [fraudAlerts, setFraudAlerts] = useState([]);
   const [reports, setReports] = useState([]);
   const [regionFilter, setRegionFilter] = useState("ALL");
   const [channelFilter, setChannelFilter] = useState("ALL");
@@ -155,12 +156,14 @@ export default function FinSightAnalyst({ user = null }) {
       );
       setMetrics(Object.fromEntries(settled));
 
-      const [mlRes, repRes] = await Promise.allSettled([
+      const [mlRes, repRes, alertRes] = await Promise.allSettled([
         apiFetch("/ml/summary"),
         apiFetch("/reports/list"),
+        apiFetch("/fraud/alerts?limit=15"),
       ]);
       if (mlRes.status === "fulfilled") setMlSummary(mlRes.value.results || null);
       if (repRes.status === "fulfilled") setReports(repRes.value.reports || []);
+      if (alertRes.status === "fulfilled") setFraudAlerts(alertRes.value.alerts || []);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -203,6 +206,20 @@ export default function FinSightAnalyst({ user = null }) {
       setError(e.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleReviewAlert(transactionId, status) {
+    setError("");
+    try {
+      await apiFetch(`/fraud/alerts/${transactionId}/review`, {
+        method: "POST",
+        body: JSON.stringify({ status, reviewer: user?.email || "analyst", notes: `Marked ${status}` }),
+      });
+      const alertRes = await apiFetch("/fraud/alerts?limit=15");
+      setFraudAlerts(alertRes.alerts || []);
+    } catch (e) {
+      setError(e.message);
     }
   }
 
@@ -467,23 +484,77 @@ export default function FinSightAnalyst({ user = null }) {
       )}
 
       {tab === "fraud" && (
-        <section className="fs-card">
-          <h2>Synthetic Fraud Monitoring</h2>
-          <label>
-            Channel Filter:{" "}
-            <select
-              className="fs-select"
-              value={channelFilter}
-              onChange={(e) => setChannelFilter(e.target.value)}
-            >
-              <option value="ALL">All Channels</option>
-              <option value="WEB">WEB</option>
-              <option value="MOBILE">MOBILE</option>
-              <option value="BRANCH">BRANCH</option>
-            </select>
-          </label>
-          <div style={{ marginTop: 14 }}>
-            <DataTable rows={filteredFraud} />
+        <section>
+          <div className="fs-card">
+            <h2>Synthetic Fraud Monitoring</h2>
+            <label>
+              Channel Filter:{" "}
+              <select
+                className="fs-select"
+                value={channelFilter}
+                onChange={(e) => setChannelFilter(e.target.value)}
+              >
+                <option value="ALL">All Channels</option>
+                <option value="WEB">WEB</option>
+                <option value="MOBILE">MOBILE</option>
+                <option value="BRANCH">BRANCH</option>
+              </select>
+            </label>
+            <div style={{ marginTop: 14 }}>
+              <DataTable rows={filteredFraud} />
+            </div>
+          </div>
+          <div className="fs-card">
+            <h2>Fraud Alert Investigation Queue (Experimental Synthetic Model)</h2>
+            {fraudAlerts.length === 0 ? (
+              <p className="fs-subtitle">Load warehouse data to inspect top flagged synthetic transactions.</p>
+            ) : (
+              <div className="fs-table-wrap">
+                <table className="fs-table">
+                  <thead>
+                    <tr>
+                      <th>Tx ID</th>
+                      <th>Date</th>
+                      <th>Region</th>
+                      <th>Channel</th>
+                      <th>Amount (CAD)</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fraudAlerts.map((a) => (
+                      <tr key={a.transaction_id}>
+                        <td>{a.transaction_id}</td>
+                        <td>{String(a.day).slice(0, 10)}</td>
+                        <td>{a.region}</td>
+                        <td>{a.channel}</td>
+                        <td>{fmtCurrency(a.amount_cad)}</td>
+                        <td>{a.review_status}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="fs-btn fs-btn-secondary"
+                            style={{ padding: "4px 8px", marginRight: 6 }}
+                            onClick={() => handleReviewAlert(a.transaction_id, "REVIEWED")}
+                          >
+                            Mark Reviewed
+                          </button>
+                          <button
+                            type="button"
+                            className="fs-btn"
+                            style={{ padding: "4px 8px" }}
+                            onClick={() => handleReviewAlert(a.transaction_id, "ESCALATED")}
+                          >
+                            Escalate
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
       )}

@@ -49,6 +49,29 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: "10kb" }));
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
+const rateBuckets = new Map();
+const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX || 240);
+function rateLimit(req, res, next) {
+  const key = req.ip || "local";
+  const now = Date.now();
+  const windowStart = now - 60_000;
+  const entries = (rateBuckets.get(key) || []).filter((t) => t > windowStart);
+  if (entries.length >= RATE_LIMIT_MAX) {
+    return res.status(429).json({ error: "Too many requests. Please retry shortly." });
+  }
+  entries.push(now);
+  rateBuckets.set(key, entries);
+  next();
+}
+app.use(["/auth", "/newOrder", "/funds"], rateLimit);
 app.use(session({
   name: cookieName,
   store: new PgSessionStore({ pool, createTableIfMissing: true }),
@@ -365,11 +388,28 @@ app.get("/allPositions", requireAuth, asyncRoute(async (req, res) => {
 }));
 
 app.get("/allOrders", requireAuth, asyncRoute(async (req, res) => {
-  const result = await pool.query(
-    `SELECT id, name, qty, price::double precision AS price, mode, created_at
-     FROM orders WHERE user_id = $1 ORDER BY created_at DESC`,
-    [req.session.userId],
-  );
+  const mode = ["BUY", "SELL"].includes(req.query.mode) ? req.query.mode : null;
+  const search = typeof req.query.q === "string" && req.query.q.trim() ? `%${req.query.q.trim()}%` : null;
+  const limit = req.query.limit ? Math.min(200, Math.max(1, Number(req.query.limit))) : null;
+  const offset = req.query.offset ? Math.max(0, Number(req.query.offset)) : 0;
+
+  const params = [req.session.userId];
+  const filters = ["user_id = $1"];
+  if (mode) {
+    params.push(mode);
+    filters.push(`mode = $${params.length}`);
+  }
+  if (search) {
+    params.push(search);
+    filters.push(`name ILIKE $${params.length}`);
+  }
+  let sql = `SELECT id, name, qty, price::double precision AS price, mode, created_at
+             FROM orders WHERE ${filters.join(" AND ")} ORDER BY created_at DESC`;
+  if (limit) {
+    params.push(limit, offset);
+    sql += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
+  const result = await pool.query(sql, params);
   res.json(result.rows);
 }));
 

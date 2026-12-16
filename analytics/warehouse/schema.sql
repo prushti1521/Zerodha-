@@ -137,6 +137,14 @@ CREATE TABLE IF NOT EXISTS analytics.reconciliation_log(
     checked_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS analytics.fraud_alert_reviews(
+    transaction_id bigint PRIMARY KEY REFERENCES analytics.fact_transactions,
+    status text NOT NULL CHECK(status IN ('PENDING','REVIEWED','ESCALATED','DISMISSED')),
+    reviewer text NOT NULL DEFAULT 'analyst',
+    notes text NOT NULL DEFAULT '',
+    reviewed_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Seed reference data idempotently
 INSERT INTO analytics.dim_region(region_code, region_name, country, timezone) VALUES
     ('ON', 'Ontario', 'CA', 'America/Toronto'),

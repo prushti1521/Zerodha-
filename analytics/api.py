@@ -166,6 +166,67 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=500)
 
 
+class AlertReview(BaseModel):
+    status: str = Field(pattern="^(PENDING|REVIEWED|ESCALATED|DISMISSED)$")
+    reviewer: str = Field(default="analyst", min_length=1, max_length=80)
+    notes: str = Field(default="", max_length=500)
+
+
+@app.get("/fraud/alerts", dependencies=[Depends(authorize)])
+def fraud_alerts(limit: int = 25):
+    safe_limit = max(1, min(100, limit))
+    with psycopg.connect(os.environ["ANALYTICS_DATABASE_URL"], row_factory=dict_row) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SET TRANSACTION READ ONLY")
+            cur.execute("SET LOCAL statement_timeout = '5s'")
+            cur.execute(
+                """
+                SELECT t.transaction_id, t.account_id, t.day, round(t.amount_cents / 100.0, 2) AS amount_cad,
+                       t.channel, c.region, coalesce(r.status, 'PENDING') AS review_status,
+                       coalesce(r.reviewer, '') AS reviewer, coalesce(r.notes, '') AS notes, r.reviewed_at
+                FROM analytics.fact_transactions t
+                JOIN analytics.dim_account a USING (account_id)
+                JOIN analytics.dim_customer c USING (customer_id)
+                LEFT JOIN analytics.fraud_alert_reviews r USING (transaction_id)
+                WHERE t.synthetic_fraud = true
+                ORDER BY t.amount_cents DESC, t.transaction_id DESC
+                LIMIT %s
+                """,
+                (safe_limit,),
+            )
+            return {"synthetic": True, "alerts": cur.fetchall()}
+
+
+@app.post("/fraud/alerts/{transaction_id}/review", dependencies=[Depends(authorize)])
+def review_fraud_alert(transaction_id: int, body: AlertReview):
+    with psycopg.connect(os.environ["ANALYTICS_DATABASE_URL"], row_factory=dict_row) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO analytics.fraud_alert_reviews(transaction_id, status, reviewer, notes, reviewed_at)
+                VALUES (%s, %s, %s, %s, now())
+                ON CONFLICT(transaction_id) DO UPDATE SET
+                    status = excluded.status,
+                    reviewer = excluded.reviewer,
+                    notes = excluded.notes,
+                    reviewed_at = now()
+                RETURNING transaction_id, status, reviewer, notes, reviewed_at
+                """,
+                (transaction_id, body.status, body.reviewer, body.notes),
+            )
+            row = cur.fetchone()
+            return {"synthetic": True, "review": row}
+
+
+@app.get("/analytics/statistics", dependencies=[Depends(authorize)])
+def analytics_statistics():
+    source = Path("data/synthetic/transactions.csv")
+    if not source.exists():
+        raise HTTPException(404, "Synthetic CSV dataset not generated")
+    from analytics.stats import evaluate_statistics
+    return evaluate_statistics(str(source))
+
+
 @app.post("/ask", dependencies=[Depends(authorize)])
 def ask(body: Question):
     from analytics.assistant import answer

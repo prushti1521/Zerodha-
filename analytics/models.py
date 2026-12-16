@@ -116,6 +116,14 @@ def evaluate(path: str):
             "threshold": round(thresh, 4),
             "brier_score": round(brier, 4) if brier is not None else None,
         }
+        if name in ("logistic", "forest"):
+            feat_names = list(pipe.named_steps["columntransformer"].get_feature_names_out())
+            estimator = pipe.named_steps[list(pipe.named_steps)[-1]]
+            raw_imp = estimator.coef_[0] if name == "logistic" else estimator.feature_importances_
+            results[name]["explainability"] = [
+                {"feature": fn, "importance": round(float(val), 4)}
+                for fn, val in sorted(zip(feat_names, raw_imp), key=lambda x: abs(x[1]), reverse=True)
+            ]
 
     return {
         "synthetic": True,
