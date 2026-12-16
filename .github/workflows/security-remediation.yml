@@ -31,6 +31,7 @@ jobs:
           git add backend/package*.json frontend/package*.json dashboard/package*.json
           if ! git diff --cached --quiet; then
             git commit -m "fix: apply compatible dependency security upgrades"
+            git pull --rebase origin feature/finsight-ai
             git push origin HEAD:feature/finsight-ai
           fi
       - name: Strict audit
