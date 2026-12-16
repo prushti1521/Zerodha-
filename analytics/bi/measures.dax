@@ -1,0 +1,5 @@
+Transaction Count = COUNTROWS(fact_transactions)
+Transaction Value CAD = DIVIDE(SUM(fact_transactions[amount_cents]), 100)
+Active Accounts = DISTINCTCOUNT(fact_transactions[account_id])
+Synthetic Fraud Count = CALCULATE([Transaction Count], fact_transactions[synthetic_fraud] = TRUE())
+Synthetic Fraud Rate = DIVIDE([Synthetic Fraud Count], [Transaction Count])
