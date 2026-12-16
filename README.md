@@ -1,6 +1,6 @@
-# Zerodha Demo Trading & FinSight AI Analytics Platform
+# FinSight AI — Financial Analytics, Risk Intelligence & Demo Trading Platform
 
-A full-stack portfolio project combining a **demo brokerage trading application** (React + Express + PostgreSQL) with **FinSight AI**, an isolated **financial data engineering, warehouse analytics, machine learning, BI reporting, and grounded AI analyst** platform operating strictly on synthetic Canadian banking data.
+A unified full-stack portfolio platform combining a **demo brokerage trading application** (React + Express + PostgreSQL) with **FinSight AI**, an isolated **financial data engineering, warehouse analytics, machine learning, BI reporting, and grounded AI analyst** platform operating strictly on synthetic Canadian banking data.
 
 > **Disclaimer**: All trading balances/orders are simulated demo records, and all FinSight AI datasets are 100% synthetic. No real brokerage execution, payments, or customer PII are used.
 

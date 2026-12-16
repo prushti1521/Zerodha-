@@ -5,7 +5,7 @@ import "@fortawesome/fontawesome-free/css/all.min.css";
 
 function Navbar() {
   const dashboardUrl =
-    process.env.REACT_APP_DASHBOARD_URL || "http://localhost:3000";
+    process.env.REACT_APP_DASHBOARD_URL || "http://127.0.0.1:3001";
   const [user, setUser] = useState(null);
 
   useEffect(() => {
@@ -40,12 +40,8 @@ function Navbar() {
       style={{ backgroundColor: "#FFF" }}
     >
       <div className="container p-2">
-        <Link className="navbar-brand" to="/">
-          <img
-            src={process.env.PUBLIC_URL + "/media/images/logo.svg"}
-            className="brand-logo"
-            alt="Logo"
-          />
+        <Link className="navbar-brand fw-bold text-primary" to="/">
+          FinSight AI
         </Link>
         <button
           className="navbar-toggler"
@@ -62,7 +58,12 @@ function Navbar() {
           <ul className="navbar-nav mb-0 ms-lg-auto">
               <li className="nav-item">
                 <a className="nav-link active" href={dashboardUrl}>
-                  Dashboard
+                  Trading Dashboard
+                </a>
+              </li>
+              <li className="nav-item">
+                <a className="nav-link active" href={`${dashboardUrl}/finsight`}>
+                  FinSight Analytics
                 </a>
               </li>
               <li className="nav-item">

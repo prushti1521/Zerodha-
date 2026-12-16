@@ -23,7 +23,7 @@ const Menu = ({ user }) => {
 
   return (
     <div className="menu-container">
-      <img src="logo.png" style={{ width: "50px" }} alt="Zerodha dashboard" />
+      <img src="logo.png" style={{ width: "50px" }} alt="FinSight AI dashboard" />
       <div className="menus">
         <ul>
           <li>
