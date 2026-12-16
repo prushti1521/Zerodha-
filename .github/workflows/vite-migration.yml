@@ -21,6 +21,7 @@ jobs:
               cd "$app"
               npm pkg delete dependencies.react-scripts eslintConfig scripts.eject
               npm pkg set scripts.start="vite --host 127.0.0.1" scripts.build="vite build" scripts.test="vitest run --passWithNoTests"
+              npm install axios@1.22.0
               npm install -D vite@latest @vitejs/plugin-react@latest vitest@latest
               python - <<'PY'
           from pathlib import Path
