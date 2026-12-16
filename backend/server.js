@@ -127,11 +127,20 @@ async function updateDemoFunds(userId, amount, mode) {
   }
 }
 
-async function executeOrder(userId, name, quantity, price, mode) {
+async function executeOrder(userId, name, quantity, price, mode, key) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    if (key) {
+      const previous = await client.query("SELECT id,name,qty,price::double precision AS price,mode,created_at FROM orders WHERE user_id=$1 AND idempotency_key=$2",[userId,key]);
+      if (previous.rowCount) {
+        const order=previous.rows[0];
+        await client.query("ROLLBACK");
+        if(order.name!==name || order.qty!==quantity || order.price!==price || order.mode!==mode) return {error:"Idempotency key already used for different order"};
+        return {order};
+      }
+    }
     await client.query(
       "INSERT INTO demo_funds (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING",
       [userId],
@@ -199,10 +208,10 @@ async function executeOrder(userId, name, quantity, price, mode) {
     }
 
     const orderResult = await client.query(
-      `INSERT INTO orders (user_id, name, qty, price, mode)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO orders (user_id, name, qty, price, mode, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, name, qty, price::double precision AS price, mode, created_at`,
-      [userId, name, quantity, price, mode],
+      [userId, name, quantity, price, mode, key || null],
     );
     await client.query(
       `INSERT INTO demo_fund_transactions (user_id, mode, amount, balance_after)
@@ -373,7 +382,10 @@ app.post("/newOrder", requireAuth, asyncRoute(async (req, res) => {
     return res.status(400).json({ error: "Invalid order details." });
   }
 
-  const result = await executeOrder(req.session.userId, name.trim(), quantity, orderPrice, mode);
+  const key=req.get("Idempotency-Key");
+  if (key && !/^[A-Za-z0-9_-]{1,128}$/.test(key)) return res.status(400).json({error:"Invalid idempotency key"});
+  if (quantity > 1000000 || orderPrice > 1000000 || Math.abs(orderPrice*100-Math.round(orderPrice*100))>1e-7) return res.status(400).json({error:"Order exceeds limits or price precision"});
+  const result = await executeOrder(req.session.userId, name.trim(), quantity, orderPrice, mode,key);
   if (result.error) {
     return res.status(400).json({ error: result.error });
   }
@@ -389,6 +401,7 @@ app.use((error, req, res, next) => {
 async function startServer() {
   const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
   await pool.query(schema);
+  await pool.query(fs.readFileSync(path.join(__dirname,"migrations/001_holding_integrity.sql"),"utf8"));
   app.listen(PORT, () => {
     console.log(`Backend listening on port ${PORT}; PostgreSQL connected.`);
   });
