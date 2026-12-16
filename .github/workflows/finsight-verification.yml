@@ -33,6 +33,17 @@ jobs:
       - run: python -m unittest discover -s analytics/tests -v
       - run: python -m analytics.generate --size small
       - run: python -m analytics.pipeline
+      - name: Browser smoke test
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+          python -m uvicorn analytics.api:app --host 127.0.0.1 --port 8000 > /tmp/finsight-api.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then break; fi
+            sleep 1
+          done
+          npx playwright test analytics/tests/browser.spec.js
       - run: python -m analytics.run_evaluation
       - uses: actions/setup-java@v4
         with:
