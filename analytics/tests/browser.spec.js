@@ -16,3 +16,16 @@ test("authorized analyst loads warehouse metrics and asks a question",async({pag
  await page.getByRole("button",{name:"Ask",exact:true}).click();
  await expect(page.locator("#answer table")).toBeVisible();
 });
+
+test("React analyst dashboard uses authenticated API proxy",async({page})=>{
+ await page.goto("http://127.0.0.1:3001/analyst");
+ await expect(page.getByRole("heading",{name:"FinSight AI Analyst"})).toBeVisible();
+ await page.getByRole("button",{name:"summary",exact:true}).click();
+ await expect(page.getByRole("alert")).toContainText("401");
+ await page.getByLabel("API key").fill("ci-test-only");
+ await page.getByRole("button",{name:"summary",exact:true}).click();
+ await expect(page.locator("pre")).toContainText("transactions");
+ await page.getByLabel("Question").fill("monthly trend");
+ await page.getByRole("button",{name:"Ask",exact:true}).click();
+ await expect(page.locator("pre")).toContainText("analytics.monthly");
+});
