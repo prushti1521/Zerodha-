@@ -96,16 +96,17 @@ async function updateDemoFunds(userId, amount, mode) {
       [userId],
     );
     const balanceResult = await client.query(
-      "SELECT balance::double precision AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
+      "SELECT balance::text AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
       [userId],
     );
-    const currentBalance = balanceResult.rows[0].balance;
-    if (mode === "WITHDRAW" && currentBalance < amount) {
+    const currentBalance = Math.round(Number(balanceResult.rows[0].balance)*100);
+    const cents = Math.round(amount*100);
+    if (mode === "WITHDRAW" && currentBalance < cents) {
       await client.query("ROLLBACK");
       return null;
     }
 
-    const nextBalance = mode === "ADD" ? currentBalance + amount : currentBalance - amount;
+    const nextBalance = ((mode === "ADD" ? currentBalance + cents : currentBalance - cents)/100).toFixed(2);
     await client.query(
       "UPDATE demo_funds SET balance = $2, updated_at = NOW() WHERE user_id = $1",
       [userId, nextBalance],
@@ -146,19 +147,20 @@ async function executeOrder(userId, name, quantity, price, mode, key) {
       [userId],
     );
     const fundsResult = await client.query(
-      "SELECT balance::double precision AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
+      "SELECT balance::text AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
       [userId],
     );
-    const balance = fundsResult.rows[0].balance;
+    const balance = Math.round(Number(fundsResult.rows[0].balance)*100);
     const holdingResult = await client.query(
       `SELECT id, qty::double precision AS qty, avg::double precision AS avg
        FROM holdings WHERE user_id = $1 AND name = $2 ORDER BY id LIMIT 1 FOR UPDATE`,
       [userId, name],
     );
     const holding = holdingResult.rows[0];
-    const orderValue = Number((quantity * price).toFixed(2));
+    const orderCents = quantity * Math.round(price*100);
+    const orderValue = orderCents/100;
 
-    if (mode === "BUY" && balance < orderValue) {
+    if (mode === "BUY" && balance < orderCents) {
       await client.query("ROLLBACK");
       return { error: "Not enough demo funds. Add demo funds before buying." };
     }
@@ -167,7 +169,7 @@ async function executeOrder(userId, name, quantity, price, mode, key) {
       return { error: "Not enough shares available to sell." };
     }
 
-    const nextBalance = Number((mode === "BUY" ? balance - orderValue : balance + orderValue).toFixed(2));
+    const nextBalance = ((mode === "BUY" ? balance - orderCents : balance + orderCents)/100).toFixed(2);
     await client.query(
       "UPDATE demo_funds SET balance = $2, updated_at = NOW() WHERE user_id = $1",
       [userId, nextBalance],
