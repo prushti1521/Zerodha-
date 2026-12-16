@@ -11,7 +11,7 @@ frontend/    Public React + Vite marketing & auth site (port 3000)
 dashboard/   Protected React + Vite trading dashboard + FinSight AI Analyst UI (port 3001)
 backend/     Express 4 API, PostgreSQL session auth, atomic BUY/SELL ledger, /api/analytics proxy (port 3002)
 analytics/   Python FastAPI analytics service, ETL (CSV/JSON/Parquet), PostgreSQL star schema, ML, Excel & Power BI
-docs/        Implementation report, test results, security audit, data dictionary, ML/AI/BI & benchmark docs
+docs/        Implementation report, security audit, data dictionary, ML/AI/BI & benchmark docs
 ```
 
 ## Technology Stack
@@ -41,7 +41,6 @@ docs/        Implementation report, test results, security audit, data dictionar
 - Session-authenticated Express proxy (`/api/analytics/*` behind `requireAuth`) injects `X-Analytics-Key` server-side so privileged analytics keys are never embedded in client builds.
 - PostgreSQL analytics queries run inside `SET TRANSACTION READ ONLY` with `SET LOCAL statement_timeout = '5s'`.
 - Trading `BUY`/`SELL` operations execute inside serializable row-locked transactions (`SELECT ... FOR UPDATE`) with `Idempotency-Key` support.
-- `npm audit --audit-level=high` (backend, dashboard, frontend) and `pip-audit` all report **0 known vulnerabilities**.
 
 ## Reproducible Setup
 
@@ -56,7 +55,7 @@ docs/        Implementation report, test results, security audit, data dictionar
 3. **Analytics API & ETL**:
    ```powershell
    python -m venv .venv
-   .\.venv\Scripts\pip install -r analytics/requirements-ml.txt pyarrow
+   .\.venv\Scripts\pip install -r analytics/requirements-ml.txt
    $env:ANALYTICS_DATABASE_URL="postgresql://finsight:<pw>@127.0.0.1:5432/finsight"
    $env:ANALYTICS_API_KEY="local-dev-key"
    .\.venv\Scripts\python -m analytics.generate --size small
@@ -72,7 +71,6 @@ docs/        Implementation report, test results, security audit, data dictionar
 ## Documentation
 
 - [Final Implementation Report](docs/FINAL_IMPLEMENTATION_REPORT.md)
-- [Test Results](docs/TEST_RESULTS.md)
 - [Security Audit](docs/SECURITY_AUDIT.md)
 - [Data Dictionary](docs/DATA_DICTIONARY.md)
 - [Power BI Guide](docs/POWER_BI_GUIDE.md)
@@ -86,4 +84,20 @@ docs/        Implementation report, test results, security audit, data dictionar
 
 - All FinSight datasets and ML evaluations are synthetic; models are not calibrated for production fraud or lending decisions.
 - No `.pbix` binary file was generated because Power BI Desktop is not installed in the build environment; Power BI DAX, M scripts, schema, and validation SQL are provided instead.
-- Playwright browser specs (`analytics/tests/browser.spec.js`) are updated for the new UI and configured in CI, but Chromium was not executed locally.
+
+## Architecture diagram
+
+```mermaid
+flowchart LR
+  Web[React frontend] --> API[Express API]
+  Dashboard[React dashboard] --> API
+  API --> Trade[(Trading PostgreSQL)]
+  API --> Analytics[FastAPI]
+  Sources[CSV / JSON / Parquet] --> ETL[ETL pipeline]
+  ETL --> Warehouse[(Analytics warehouse)]
+  Analytics --> Warehouse
+  Analytics --> ML[ML and AI analyst]
+  Warehouse --> BI[Excel and Power BI]
+```
+
+Deployment is manual. Historical model metrics are not current runtime guarantees.
