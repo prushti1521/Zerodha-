@@ -1,0 +1,2 @@
+# Power BI setup
+Connect Power BI Desktop to the isolated PostgreSQL analytics database. Import dim_customer, dim_account, dim_date and fact_transactions. Create one-to-many relationships customer to account, account to fact and date to fact. Add each measure in measures.dax separately. Build monthly volume, regional exposure, active accounts and synthetic fraud visuals. No PBIX has been created or validated in Power BI Desktop.
