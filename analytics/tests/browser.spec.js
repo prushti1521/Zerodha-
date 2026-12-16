@@ -5,3 +5,14 @@ test("analyst portal renders and rejects missing key",async({page})=>{
  await page.getByRole("button",{name:"Load metrics"}).click();
  await expect(page.getByRole("status")).toContainText("401");
 });
+
+test("authorized analyst loads warehouse metrics and asks a question",async({page})=>{
+ await page.goto("http://127.0.0.1:8000/");
+ await page.getByLabel("Analytics API key").fill("ci-test-only");
+ await page.getByRole("button",{name:"Load metrics"}).click();
+ await expect(page.getByRole("status")).toHaveText("Loaded");
+ await expect(page.locator("#monthly table")).toBeVisible();
+ await page.locator("#question").fill("monthly trend");
+ await page.getByRole("button",{name:"Ask",exact:true}).click();
+ await expect(page.locator("#answer table")).toBeVisible();
+});
