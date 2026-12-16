@@ -92,6 +92,17 @@ const Menu = ({ user }) => {
               </p>
             </Link>
           </li>
+          <li>
+            <Link
+              style={{ textDecoration: "none" }}
+              to="/finsight"
+              onClick={() => handleMenuClick(7)}
+            >
+              <p className={selectedMenu === 7 ? activeMenuClass : menuClass}>
+                FinSight AI
+              </p>
+            </Link>
+          </li>
         </ul>
         <hr />
         <div className="profile">

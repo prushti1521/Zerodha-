@@ -394,6 +394,32 @@ app.post("/newOrder", requireAuth, asyncRoute(async (req, res) => {
   res.status(201).json(result.order);
 }));
 
+const ANALYTICS_API_URL = (process.env.ANALYTICS_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+
+app.use("/api/analytics", requireAuth, asyncRoute(async (req, res) => {
+  const analyticsKey = process.env.ANALYTICS_API_KEY || "";
+  if (!analyticsKey) {
+    return res.status(503).json({ error: "Analytics service is not configured on the server." });
+  }
+  const targetUrl = `${ANALYTICS_API_URL}${req.url}`;
+  const headers = { "X-Analytics-Key": analyticsKey };
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    headers["Content-Type"] = "application/json";
+  }
+  const upstream = await fetch(targetUrl, {
+    method: req.method,
+    headers,
+    body: req.method !== "GET" && req.method !== "HEAD" ? JSON.stringify(req.body || {}) : undefined,
+  });
+  const contentType = upstream.headers.get("content-type") || "application/json";
+  res.status(upstream.status);
+  res.setHeader("Content-Type", contentType);
+  const disp = upstream.headers.get("content-disposition");
+  if (disp) res.setHeader("Content-Disposition", disp);
+  const buf = Buffer.from(await upstream.arrayBuffer());
+  res.send(buf);
+}));
+
 app.use((error, req, res, next) => {
   console.error(error);
   if (res.headersSent) return next(error);

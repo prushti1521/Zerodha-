@@ -1,5 +1,70 @@
+// FinSight AI Synthetic Analytics — Power BI DAX Measures
+// Model: Star schema (dim_customer, dim_account, dim_date, dim_region, dim_channel, fact_transactions)
+
 Transaction Count = COUNTROWS(fact_transactions)
+
 Transaction Value CAD = DIVIDE(SUM(fact_transactions[amount_cents]), 100)
+
+Avg Ticket CAD = DIVIDE([Transaction Value CAD], [Transaction Count], 0)
+
 Active Accounts = DISTINCTCOUNT(fact_transactions[account_id])
-Synthetic Fraud Count = CALCULATE([Transaction Count], fact_transactions[synthetic_fraud] = TRUE())
-Synthetic Fraud Rate = DIVIDE([Synthetic Fraud Count], [Transaction Count])
+
+Active Customers = DISTINCTCOUNT(dim_account[customer_id])
+
+Synthetic Fraud Count =
+CALCULATE(
+    [Transaction Count],
+    fact_transactions[synthetic_fraud] = TRUE()
+)
+
+Synthetic Fraud Value CAD =
+CALCULATE(
+    [Transaction Value CAD],
+    fact_transactions[synthetic_fraud] = TRUE()
+)
+
+Synthetic Fraud Rate % =
+DIVIDE([Synthetic Fraud Count], [Transaction Count], 0)
+
+Prior Month Value CAD =
+CALCULATE(
+    [Transaction Value CAD],
+    DATEADD(dim_date[day], -1, MONTH)
+)
+
+MoM Value Growth % =
+DIVIDE(
+    [Transaction Value CAD] - [Prior Month Value CAD],
+    [Prior Month Value CAD],
+    BLANK()
+)
+
+Rolling 7D Value CAD =
+CALCULATE(
+    [Transaction Value CAD],
+    DATESINPERIOD(dim_date[day], MAX(dim_date[day]), -7, DAY)
+)
+
+Rolling 30D Avg Daily Value CAD =
+AVERAGEX(
+    DATESINPERIOD(dim_date[day], MAX(dim_date[day]), -30, DAY),
+    [Transaction Value CAD]
+)
+
+Digital Channel Share % =
+DIVIDE(
+    CALCULATE([Transaction Count], dim_channel[is_digital] = TRUE()),
+    [Transaction Count],
+    0
+)
+
+Pipeline Accepted Rows = SUM(pipeline_runs[accepted])
+
+Pipeline Rejected Rows = SUM(pipeline_runs[rejected])
+
+Quarantine Rejection Rate % =
+DIVIDE(
+    [Pipeline Rejected Rows],
+    [Pipeline Accepted Rows] + [Pipeline Rejected Rows],
+    0
+)

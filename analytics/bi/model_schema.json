@@ -1,0 +1,21 @@
+{
+  "model_name": "FinSight_Synthetic_Analytics",
+  "schema_version": "2.0.0",
+  "pbix_generated": false,
+  "pbix_note": "Power BI Desktop is not installed in the headless CI/build environment; import via PostgreSQL connector using power_query.m and measures.dax.",
+  "relationships": [
+    {"from": "dim_region[region_code]", "to": "dim_customer[region]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "dim_customer[customer_id]", "to": "dim_account[customer_id]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "dim_account[account_id]", "to": "fact_transactions[account_id]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "dim_date[day]", "to": "fact_transactions[day]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "dim_channel[channel_code]", "to": "fact_transactions[channel]", "cardinality": "1:*", "cross_filter": "Single"}
+  ],
+  "report_pages": [
+    {"page": "1. Executive Overview", "visuals": ["KPI Cards (Transaction Value CAD, Count, Active Accounts, Fraud Rate %)", "Monthly Value & MoM Growth Line/Combo Chart", "Channel Share Donut"]},
+    {"page": "2. Transaction Analysis", "visuals": ["Daily Rolling 7D & 30D Area Chart", "Channel Breakdown Matrix", "Ticket Size Distribution"]},
+    {"page": "3. Customer Activity", "visuals": ["Active Customers & Accounts Trend", "Cohort Retention Heatmap", "Segment Breakdown"]},
+    {"page": "4. Regional Trends", "visuals": ["Province Exposure Bar Chart (ON, BC, QC, AB)", "Regional Avg Ticket & Fraud Rate Table"]},
+    {"page": "5. Fraud Monitoring", "visuals": ["Synthetic Fraud Rate % by Month & Channel", "High-Value Fraud Outliers Table"]},
+    {"page": "6. Data Quality", "visuals": ["Pipeline Run History (Accepted vs Rejected)", "Reconciliation Status Card", "Quarantine Reason Breakdown"]}
+  ]
+}

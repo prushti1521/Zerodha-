@@ -9,6 +9,7 @@ import Orders from "./Orders";
 import Positions from "./Positions";
 import Summary from "./Summary";
 import WatchList from "./WatchList";
+import FinSightAnalyst from "../FinSightAnalyst";
 import { GeneralContextProvider } from "./GeneralContext";
 
 const Dashboard = ({ user }) => {
@@ -25,6 +26,7 @@ const Dashboard = ({ user }) => {
           <Route path="/positions" element={<Positions />} />
           <Route path="/funds" element={<Funds />} />
           <Route path="/apps" element={<Apps />} />
+          <Route path="/finsight" element={<FinSightAnalyst user={user} />} />
         </Routes>
       </div>
     </div>

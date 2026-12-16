@@ -17,15 +17,16 @@ test("authorized analyst loads warehouse metrics and asks a question",async({pag
  await expect(page.locator("#answer table")).toBeVisible();
 });
 
-test("React analyst dashboard uses authenticated API proxy",async({page})=>{
+test("React analyst dashboard loads warehouse KPIs, tabs, and AI analyst",async({page})=>{
  await page.goto("http://127.0.0.1:3001/analyst");
  await expect(page.getByRole("heading",{name:"FinSight AI Analyst"})).toBeVisible();
- await page.getByRole("button",{name:"summary",exact:true}).click();
+ await page.getByRole("button",{name:"Load Warehouse",exact:true}).click();
  await expect(page.getByRole("alert")).toContainText("401");
  await page.getByLabel("API key").fill("ci-test-only");
- await page.getByRole("button",{name:"summary",exact:true}).click();
- await expect(page.locator("pre")).toContainText("transactions");
+ await page.getByRole("button",{name:"Load Warehouse",exact:true}).click();
+ await expect(page.locator(".fs-kpi-card").first()).toBeVisible();
+ await page.getByRole("tab",{name:"AI Analyst"}).click();
  await page.getByLabel("Question").fill("monthly trend");
  await page.getByRole("button",{name:"Ask",exact:true}).click();
- await expect(page.locator("pre")).toContainText("analytics.monthly");
+ await expect(page.locator(".fs-answer-box")).toContainText("analytics.monthly");
 });
