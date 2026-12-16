@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const base='http://127.0.0.1:3002';
+(async()=>{
+ const signup=await fetch(base+'/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'CI Trader',email:'ci-'+Date.now()+'@example.com',password:'test-only-password'})});
+ assert.equal(signup.status,201);
+ const cookie=signup.headers.get('set-cookie').split(';')[0];
+ const call=(path,body,key)=>fetch(base+path,{method:body?'POST':'GET',headers:{Cookie:cookie,'Content-Type':'application/json',...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
+ const before=await (await call('/funds')).json();
+ assert.equal((await call('/funds/deposit',{amount:100})).status,201);
+ const order={name:'CI_TEST',qty:1,price:10,mode:'BUY'};
+ const responses=await Promise.all(Array.from({length:8},()=>call('/newOrder',order,'same-key')));
+ assert(responses.every(r=>r.status===201));
+ const orders=await Promise.all(responses.map(r=>r.json()));
+ assert.equal(new Set(orders.map(o=>o.id)).size,1);
+ const holdings=await (await call('/allHoldings')).json();
+ assert.equal(holdings.find(h=>h.name==='CI_TEST').qty,1);
+ const sells=await Promise.all(Array.from({length:8},(_,i)=>call('/newOrder',{...order,mode:'SELL'},'sell-'+i)));
+ assert.equal(sells.filter(r=>r.status===201).length,1);
+ assert.equal(sells.filter(r=>r.status===400).length,7);
+ const after=await (await call('/funds')).json();
+ assert.equal(Math.round(after.balance*100),Math.round(before.balance*100)+10000);
+ console.log('Concurrent replay, oversell prevention and cash reconciliation passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
