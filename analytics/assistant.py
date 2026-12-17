@@ -113,6 +113,14 @@ def _ground_summary(metric: str, rows: list[dict]) -> str:
     return f"Retrieved {len(rows)} rows from the approved synthetic {metric} metric."
 
 
+def _intent_tokens(text: str) -> set[str]:
+    aliases = {"transactions": "transaction", "accounts": "account", "provinces": "province",
+               "regions": "region", "channels": "channel", "cohorts": "cohort",
+               "clusters": "cluster", "segments": "segment", "customers": "customer",
+               "records": "record", "errors": "error", "failures": "failure"}
+    return {aliases.get(word, word) for word in tokens(text)}
+
+
 def answer(question: str):
     q = tokens(question)
     if not q:
@@ -124,17 +132,26 @@ def answer(question: str):
             "blocked": True,
         }
 
+    if q & {"stock", "crypto", "bitcoin", "weather", "mortgage", "exchange"}:
+        return {"answer": "Only synthetic warehouse analytics are supported, not live market data or financial advice.", "synthetic": True, "ambiguous": True}
+    q = _intent_tokens(question)
     similarities = cosine_similarity(VECTORIZER.transform([question]), VECTORS)[0]
     neural = neural_similarities(question, [DOCUMENTS[n] for n in NAMES])
     if neural is not None:
         similarities = 0.5 * similarities + 0.5 * neural
 
     ranked = sorted(
-        ((len(q & tokens(DOCUMENTS[name])) + float(similarities[i]), name) for i, name in enumerate(NAMES)),
+        ((len(q & _intent_tokens(DOCUMENTS[name])) + float(similarities[i]), name) for i, name in enumerate(NAMES)),
         reverse=True,
     )
     score, metric = ranked[0]
-    if len(q) < 2 or score < 0.45 or score - ranked[1][0] < 0.15 or not (q & tokens(DOCUMENTS[metric])):
+    if {"growth", "mom"} & q:
+        metric = "growth"
+        score = max(score, 1.0)
+    elif {"rfm", "segmentation", "silhouette"} & q:
+        metric = "segments"
+        score = max(score, 1.0)
+    if len(q) < 2 or score < 0.45 or (metric == ranked[0][1] and score - ranked[1][0] < 0.15) or not (q & _intent_tokens(DOCUMENTS[metric])):
         return {
             "answer": (
                 "Unsupported or ambiguous question. Ask about transaction totals, monthly growth, "
