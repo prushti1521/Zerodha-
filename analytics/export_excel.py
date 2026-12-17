@@ -101,10 +101,10 @@ def build_executive_workbook(folder: Path) -> Path:
         ("KPI Metric", "Value", "Notes"),
         ("Total Transactions", int(s.get("transactions", 0)), "Fact table row count"),
         ("Total Value (CAD)", float(s.get("value", 0)), "Sum of amount_cents / 100"),
-        ("Average Ticket (CAD)", "=IFERROR(B5/B4, 0)", "Dynamic formula: Value / Transactions"),
+        ("Average Ticket (CAD)", "=IFERROR(B6/B5, 0)", "Dynamic formula: Value / Transactions"),
         ("Active Accounts", int(s.get("active_accounts", 0)), "Distinct account_id"),
         ("Synthetic Fraud Count", int(s.get("synthetic_fraud_count", 0)), "Flagged synthetic_fraud = true"),
-        ("Synthetic Fraud Rate", "=IFERROR(B8/B4, 0)", "Dynamic formula: Fraud / Transactions"),
+        ("Synthetic Fraud Rate", "=IFERROR(B9/B5, 0)", "Dynamic formula: Fraud / Transactions"),
     ]
     for r_idx, row in enumerate(kpi_rows, start=4):
         for c_idx, val in enumerate(row, start=1):
@@ -112,9 +112,12 @@ def build_executive_workbook(folder: Path) -> Path:
             if r_idx == 4:
                 cell.fill = HEADER_FILL
                 cell.font = HEADER_FONT
-    exec_ws["B5"].number_format = "#,##0.00"
+    exec_ws["B5"].number_format = "#,##0"
     exec_ws["B6"].number_format = "#,##0.00"
-    exec_ws["B9"].number_format = "0.00%"
+    exec_ws["B7"].number_format = "#,##0.00"
+    exec_ws["B8"].number_format = "#,##0"
+    exec_ws["B9"].number_format = "#,##0"
+    exec_ws["B10"].number_format = "0.00%"
 
     kpi_tbl = Table(displayName="ExecutiveKPIs", ref="A4:C10")
     kpi_tbl.tableStyleInfo = TableStyleInfo(name="TableStyleMedium9", showRowStripes=True)
@@ -126,9 +129,9 @@ def build_executive_workbook(folder: Path) -> Path:
     c_end = max(2, len(channels) + 1)
     recon_rows = [
         ("Reconciliation Check", "Amount (CAD)", "Status"),
-        ("Monthly_Activity Sum", f"=SUM(Monthly_Activity!C2:C{m_end})", '=IF(ABS(B13-B5)<1,"MATCHED","MISMATCH")'),
-        ("Regional_Exposure Sum", f"=SUM(Regional_Exposure!F2:F{r_end})", '=IF(ABS(B14-B5)<1,"MATCHED","MISMATCH")'),
-        ("Channel_Mix Sum", f"=SUM(Channel_Mix!E2:E{c_end})", '=IF(ABS(B15-B5)<1,"MATCHED","MISMATCH")'),
+        ("Monthly_Activity Sum", f"=SUM(Monthly_Activity!C2:C{m_end})", '=IF(ROUND(B13,2)=ROUND(B6,2),"MATCHED","MISMATCH")'),
+        ("Regional_Exposure Sum", f"=SUM(Regional_Exposure!F2:F{r_end})", '=IF(ROUND(B14,2)=ROUND(B6,2),"MATCHED","MISMATCH")'),
+        ("Channel_Mix Sum", f"=SUM(Channel_Mix!E2:E{c_end})", '=IF(ROUND(B15,2)=ROUND(B6,2),"MATCHED","MISMATCH")'),
     ]
     for r_idx, row in enumerate(recon_rows, start=12):
         for c_idx, val in enumerate(row, start=1):

@@ -24,3 +24,5 @@ playwright-report/
 test-results/
 
 /data/benchmark_1m/
+
+/data/processed_corrected/
