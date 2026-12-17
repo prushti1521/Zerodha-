@@ -49,6 +49,29 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: "10kb" }));
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
+const rateBuckets = new Map();
+const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX || 240);
+function rateLimit(req, res, next) {
+  const key = req.ip || "local";
+  const now = Date.now();
+  const windowStart = now - 60_000;
+  const entries = (rateBuckets.get(key) || []).filter((t) => t > windowStart);
+  if (entries.length >= RATE_LIMIT_MAX) {
+    return res.status(429).json({ error: "Too many requests. Please retry shortly." });
+  }
+  entries.push(now);
+  rateBuckets.set(key, entries);
+  next();
+}
+app.use(["/auth", "/newOrder", "/funds"], rateLimit);
 app.use(session({
   name: cookieName,
   store: new PgSessionStore({ pool, createTableIfMissing: true }),
@@ -96,16 +119,17 @@ async function updateDemoFunds(userId, amount, mode) {
       [userId],
     );
     const balanceResult = await client.query(
-      "SELECT balance::double precision AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
+      "SELECT balance::text AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
       [userId],
     );
-    const currentBalance = balanceResult.rows[0].balance;
-    if (mode === "WITHDRAW" && currentBalance < amount) {
+    const currentBalance = Math.round(Number(balanceResult.rows[0].balance)*100);
+    const cents = Math.round(amount*100);
+    if (mode === "WITHDRAW" && currentBalance < cents) {
       await client.query("ROLLBACK");
       return null;
     }
 
-    const nextBalance = mode === "ADD" ? currentBalance + amount : currentBalance - amount;
+    const nextBalance = ((mode === "ADD" ? currentBalance + cents : currentBalance - cents)/100).toFixed(2);
     await client.query(
       "UPDATE demo_funds SET balance = $2, updated_at = NOW() WHERE user_id = $1",
       [userId, nextBalance],
@@ -127,29 +151,39 @@ async function updateDemoFunds(userId, amount, mode) {
   }
 }
 
-async function executeOrder(userId, name, quantity, price, mode) {
+async function executeOrder(userId, name, quantity, price, mode, key) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    if (key) {
+      const previous = await client.query("SELECT id,name,qty,price::double precision AS price,mode,created_at FROM orders WHERE user_id=$1 AND idempotency_key=$2",[userId,key]);
+      if (previous.rowCount) {
+        const order=previous.rows[0];
+        await client.query("ROLLBACK");
+        if(order.name!==name || order.qty!==quantity || order.price!==price || order.mode!==mode) return {error:"Idempotency key already used for different order"};
+        return {order};
+      }
+    }
     await client.query(
       "INSERT INTO demo_funds (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING",
       [userId],
     );
     const fundsResult = await client.query(
-      "SELECT balance::double precision AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
+      "SELECT balance::text AS balance FROM demo_funds WHERE user_id = $1 FOR UPDATE",
       [userId],
     );
-    const balance = fundsResult.rows[0].balance;
+    const balance = Math.round(Number(fundsResult.rows[0].balance)*100);
     const holdingResult = await client.query(
       `SELECT id, qty::double precision AS qty, avg::double precision AS avg
        FROM holdings WHERE user_id = $1 AND name = $2 ORDER BY id LIMIT 1 FOR UPDATE`,
       [userId, name],
     );
     const holding = holdingResult.rows[0];
-    const orderValue = Number((quantity * price).toFixed(2));
+    const orderCents = quantity * Math.round(price*100);
+    const orderValue = orderCents/100;
 
-    if (mode === "BUY" && balance < orderValue) {
+    if (mode === "BUY" && balance < orderCents) {
       await client.query("ROLLBACK");
       return { error: "Not enough demo funds. Add demo funds before buying." };
     }
@@ -158,7 +192,7 @@ async function executeOrder(userId, name, quantity, price, mode) {
       return { error: "Not enough shares available to sell." };
     }
 
-    const nextBalance = Number((mode === "BUY" ? balance - orderValue : balance + orderValue).toFixed(2));
+    const nextBalance = ((mode === "BUY" ? balance - orderCents : balance + orderCents)/100).toFixed(2);
     await client.query(
       "UPDATE demo_funds SET balance = $2, updated_at = NOW() WHERE user_id = $1",
       [userId, nextBalance],
@@ -199,10 +233,10 @@ async function executeOrder(userId, name, quantity, price, mode) {
     }
 
     const orderResult = await client.query(
-      `INSERT INTO orders (user_id, name, qty, price, mode)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO orders (user_id, name, qty, price, mode, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, name, qty, price::double precision AS price, mode, created_at`,
-      [userId, name, quantity, price, mode],
+      [userId, name, quantity, price, mode, key || null],
     );
     await client.query(
       `INSERT INTO demo_fund_transactions (user_id, mode, amount, balance_after)
@@ -354,11 +388,28 @@ app.get("/allPositions", requireAuth, asyncRoute(async (req, res) => {
 }));
 
 app.get("/allOrders", requireAuth, asyncRoute(async (req, res) => {
-  const result = await pool.query(
-    `SELECT id, name, qty, price::double precision AS price, mode, created_at
-     FROM orders WHERE user_id = $1 ORDER BY created_at DESC`,
-    [req.session.userId],
-  );
+  const mode = ["BUY", "SELL"].includes(req.query.mode) ? req.query.mode : null;
+  const search = typeof req.query.q === "string" && req.query.q.trim() ? `%${req.query.q.trim()}%` : null;
+  const limit = req.query.limit ? Math.min(200, Math.max(1, Number(req.query.limit))) : null;
+  const offset = req.query.offset ? Math.max(0, Number(req.query.offset)) : 0;
+
+  const params = [req.session.userId];
+  const filters = ["user_id = $1"];
+  if (mode) {
+    params.push(mode);
+    filters.push(`mode = $${params.length}`);
+  }
+  if (search) {
+    params.push(search);
+    filters.push(`name ILIKE $${params.length}`);
+  }
+  let sql = `SELECT id, name, qty, price::double precision AS price, mode, created_at
+             FROM orders WHERE ${filters.join(" AND ")} ORDER BY created_at DESC`;
+  if (limit) {
+    params.push(limit, offset);
+    sql += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
+  const result = await pool.query(sql, params);
   res.json(result.rows);
 }));
 
@@ -373,11 +424,40 @@ app.post("/newOrder", requireAuth, asyncRoute(async (req, res) => {
     return res.status(400).json({ error: "Invalid order details." });
   }
 
-  const result = await executeOrder(req.session.userId, name.trim(), quantity, orderPrice, mode);
+  const key=req.get("Idempotency-Key");
+  if (key && !/^[A-Za-z0-9_-]{1,128}$/.test(key)) return res.status(400).json({error:"Invalid idempotency key"});
+  if (quantity > 1000000 || orderPrice > 1000000 || Math.abs(orderPrice*100-Math.round(orderPrice*100))>1e-7) return res.status(400).json({error:"Order exceeds limits or price precision"});
+  const result = await executeOrder(req.session.userId, name.trim(), quantity, orderPrice, mode,key);
   if (result.error) {
     return res.status(400).json({ error: result.error });
   }
   res.status(201).json(result.order);
+}));
+
+const ANALYTICS_API_URL = (process.env.ANALYTICS_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+
+app.use("/api/analytics", requireAuth, asyncRoute(async (req, res) => {
+  const analyticsKey = process.env.ANALYTICS_API_KEY || "";
+  if (!analyticsKey) {
+    return res.status(503).json({ error: "Analytics service is not configured on the server." });
+  }
+  const targetUrl = `${ANALYTICS_API_URL}${req.url}`;
+  const headers = { "X-Analytics-Key": analyticsKey };
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    headers["Content-Type"] = "application/json";
+  }
+  const upstream = await fetch(targetUrl, {
+    method: req.method,
+    headers,
+    body: req.method !== "GET" && req.method !== "HEAD" ? JSON.stringify(req.body || {}) : undefined,
+  });
+  const contentType = upstream.headers.get("content-type") || "application/json";
+  res.status(upstream.status);
+  res.setHeader("Content-Type", contentType);
+  const disp = upstream.headers.get("content-disposition");
+  if (disp) res.setHeader("Content-Disposition", disp);
+  const buf = Buffer.from(await upstream.arrayBuffer());
+  res.send(buf);
 }));
 
 app.use((error, req, res, next) => {
@@ -389,6 +469,7 @@ app.use((error, req, res, next) => {
 async function startServer() {
   const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
   await pool.query(schema);
+  await pool.query(fs.readFileSync(path.join(__dirname,"migrations/001_holding_integrity.sql"),"utf8"));
   app.listen(PORT, () => {
     console.log(`Backend listening on port ${PORT}; PostgreSQL connected.`);
   });

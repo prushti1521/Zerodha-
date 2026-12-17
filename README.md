@@ -1,237 +1,103 @@
-# Zerodha Demo Trading Project
+# FinSight AI — Financial Intelligence & Trading Platform
 
-A multi-package React and Express application for exploring a brokerage-style website and trading dashboard. The app supports account signup/signin, a protected dashboard, database-backed demo orders and funds, and sample market quotes. It does not connect to a broker, execute real trades, or process real payments.
+A unified full-stack portfolio platform combining a **demo brokerage trading application** (React + Express + PostgreSQL) with **FinSight AI**, an isolated **financial data engineering, warehouse analytics, machine learning, BI reporting, and grounded AI analyst** platform operating strictly on synthetic Canadian banking data.
 
-## Project Structure
+> **Disclaimer**: All trading balances/orders are simulated demo records, and all FinSight AI datasets are 100% synthetic. No real brokerage execution, payments, or customer PII are used.
 
-```text
-backend/    Express API, PostgreSQL schema, authentication, and account endpoints
-frontend/   Public React site: home, about, products, pricing, support, signup, signin
-dashboard/  Protected React app: summary, watchlist, orders, holdings, positions, funds, apps
-```
-
-Each folder has its own `package.json`; install and run each app separately.
-
-## Languages and Formats
-
-- JavaScript with ES modules and JSX in the React applications
-- JavaScript with CommonJS modules in the Node.js API
-- SQL for PostgreSQL schema and queries
-- CSS for application styling; HTML entry documents are in each app's `public/` directory
-- JSON for package manifests and configuration; Markdown for documentation
-
-## Frontend Technologies
-
-### Public Website
-
-- React 19 and React DOM
-- React Router DOM 7 for page routing
-- Create React App through `react-scripts` 5
-- Axios for API requests
-- Font Awesome Free 6 for account-menu icons
-- Custom CSS
-
-Bootstrap is declared as a dependency, but the current public-site source does not import Bootstrap's stylesheet.
-
-### Trading Dashboard
-
-- React 19 and React DOM
-- React Router DOM 7 for dashboard sections
-- Create React App through `react-scripts` 5
-- Axios for API requests
-- Chart.js 4 with `react-chartjs-2` for charts
-- Custom CSS
-
-Material UI, Emotion, and `react-transition-group` are declared in the dashboard package but are not imported by the current dashboard source.
-
-## Backend Technologies
-
-- Node.js runtime with CommonJS modules
-- Express 4 for HTTP routes and middleware
-- `pg` for PostgreSQL connections
-- `bcryptjs` for password hashing
-- `express-session` with `connect-pg-simple` for PostgreSQL-backed sessions
-- `cors` for cross-origin API access
-- `dotenv` for local environment configuration
-- Nodemon for backend development reloads
-
-## Database
-
-- PostgreSQL relational database
-- SQL schema in `backend/schema.sql`
-- `pg` Node.js driver
-- Tables for users, holdings, positions, orders, demo balances, demo-funds transactions, and sessions
-- Per-user financial data is protected by authenticated API queries; BUY/SELL updates orders, holdings, cash, and the transaction ledger in one database transaction
-
-## API
-
-- REST-style JSON API served by Express
-- Axios clients in the public website and dashboard
-- Cookie-based sessions; credentials are sent with API requests
-- CORS allowlist for the local website and dashboard origins
-- Health, signup, signin, signout, holdings, positions, orders, and demo-funds endpoints are listed in [Data and API](#data-and-api)
-
-## Development Tools and Other Technologies
-
-- npm for dependency installation and scripts; each app has its own `package.json`
-- ESLint configuration supplied by Create React App
-- Jest test runner and Testing Library packages declared for React tests
-- Web Vitals package declared by the public frontend
-- No TypeScript source files or TypeScript compiler are configured
-
-## Requirements
-
-- Node.js and npm
-- PostgreSQL
-- A PostgreSQL database named `zerodha`
-
-The API applies `backend/schema.sql` when it starts. Create the database itself before starting the API.
-
-## Configure PostgreSQL
-
-Create a database named `zerodha` using your PostgreSQL administrator account. Then configure the API connection and session secret:
-
-```powershell
-Set-Location backend
-Copy-Item .env.example .env
-```
-
-Edit `backend/.env` and set a valid `DATABASE_URL` and a long random `SESSION_SECRET`. A local connection URL has this form:
+## Architecture
 
 ```text
-postgresql://<db-user>:<db-password>@127.0.0.1:5432/zerodha
+frontend/    Public React + Vite marketing & auth site (port 3000)
+dashboard/   Protected React + Vite trading dashboard + FinSight AI Analyst UI (port 3001)
+backend/     Express 4 API, PostgreSQL session auth, atomic BUY/SELL ledger, /api/analytics proxy (port 3002)
+analytics/   Python FastAPI analytics service, ETL (CSV/JSON/Parquet), PostgreSQL star schema, ML, Excel & Power BI
+docs/        Implementation report, security audit, data dictionary, ML/AI/BI & benchmark docs
 ```
 
-Use the port and credentials configured for your PostgreSQL installation. A `DATABASE_URL` already set in the process environment takes precedence over `.env`.
+## Technology Stack
 
-## Install Dependencies
+- **Frontend**: React 19, React Router DOM 7, Vite 8, Chart.js 4 (`react-chartjs-2`), Axios
+- **Trading Backend**: Node.js 22, Express 4, `pg`, `bcryptjs`, `express-session`, `connect-pg-simple`, `cors`
+- **Analytics & ML**: Python 3.13, FastAPI, Uvicorn, `psycopg` 3, `pandas`, `pyarrow`, `scikit-learn`, `openpyxl`
+- **Database**: PostgreSQL 16 (separate `trading` and `analytics` schemas/databases)
+- **BI**: Power BI semantic model (`analytics/bi/measures.dax`, `power_query.m`, `model_schema.json`) & multi-sheet Excel workbooks
 
-Run these commands once from the project root:
+## Data Pipeline & Warehouse (`analytics/`)
 
-```powershell
-Set-Location backend
-npm install
-Set-Location ..\frontend
-npm install
-Set-Location ..\dashboard
-npm install
-Set-Location ..
+- **Ingestion (`analytics/pipeline.py`)**: Atomic, idempotent ingestion supporting **CSV, JSON, and Parquet** (`--format auto|csv|json|parquet`), `--incremental` checkpointing via SHA-256 file hashes, duplicate detection, invalid-record quarantine, data profiling, data lineage, and source-to-warehouse reconciliation.
+- **Star Schema (`analytics/warehouse/schema.sql`)**: `dim_region`, `dim_channel`, `dim_customer`, `dim_account`, `dim_date`, `fact_transactions`, plus governance tables (`pipeline_runs`, `quarantine`, `schema_versions`, `source_checkpoints`, `data_profiles`, `data_lineage`, `reconciliation_log`) and analytical views (`monthly_activity`, `regional_exposure`, `data_freshness`, `customer_cohorts`).
+
+## Machine Learning & AI Analyst
+
+- **Fraud Detection (`analytics/models.py`)**: Chronological 80/20 holdout comparing Majority Baseline, Logistic Regression, Random Forest, and Isolation Forest with validation-slice F1 threshold tuning and PR-AUC / ROC-AUC / Brier score.
+- **Customer Analytics (`analytics/customer_models.py`)**: RFM K-Means segmentation with silhouette evaluation and chronological 90-day churn prediction.
+- **Forecasting (`analytics/forecast.py`)**: Daily spend forecasting comparing `weekly_naive`, `rolling_mean`, and `ridge_seasonal` on a 90-day holdout.
+- **NLP (`analytics/feedback.py`)**: Synthetic template-grouped feedback sentiment classifier (`StratifiedGroupKFold`, TF-IDF + Logistic Regression).
+- **Credit Risk (`analytics/credit.py`)**: Strictly educational synthetic logistic simulation.
+- **AI Analyst (`analytics/assistant.py`)**: Read-only retrieval over 11 approved warehouse/ML metrics with prompt-injection blocking, ambiguity detection, grounded numerical summaries, and optional OpenAI-compatible summarization (`analytics/llm.py`).
+
+## Security Measures
+
+- Session-authenticated Express proxy (`/api/analytics/*` behind `requireAuth`) injects `X-Analytics-Key` server-side so privileged analytics keys are never embedded in client builds.
+- PostgreSQL analytics queries run inside `SET TRANSACTION READ ONLY` with `SET LOCAL statement_timeout = '5s'`.
+- Trading `BUY`/`SELL` operations execute inside serializable row-locked transactions (`SELECT ... FOR UPDATE`) with `Idempotency-Key` support.
+
+## Reproducible Setup
+
+1. **PostgreSQL**: Create databases `zerodha` (trading) and `finsight` (analytics).
+2. **Backend**:
+   ```powershell
+   cd backend
+   Copy-Item .env.example .env
+   npm ci
+   npm run start:prod
+   ```
+3. **Analytics API & ETL**:
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\pip install -r analytics/requirements-ml.txt
+   $env:ANALYTICS_DATABASE_URL="postgresql://finsight:<pw>@127.0.0.1:5432/finsight"
+   $env:ANALYTICS_API_KEY="local-dev-key"
+   .\.venv\Scripts\python -m analytics.generate --size small
+   .\.venv\Scripts\python -m analytics.pipeline
+   .\.venv\Scripts\python -m uvicorn analytics.api:app --host 127.0.0.1 --port 8000
+   ```
+4. **Dashboard & Frontend**:
+   ```powershell
+   cd dashboard; npm ci; npm run build; npm run start
+   cd ../frontend; npm ci; npm run build; npm run start
+   ```
+
+## Documentation
+
+- [Final Implementation Report](docs/FINAL_IMPLEMENTATION_REPORT.md)
+- [Security Audit](docs/SECURITY_AUDIT.md)
+- [Data Dictionary](docs/DATA_DICTIONARY.md)
+- [Power BI Guide](docs/POWER_BI_GUIDE.md)
+- [Excel Reporting](docs/EXCEL_REPORTING.md)
+- [ML Evaluation](docs/ML_EVALUATION.md)
+- [AI Evaluation](docs/AI_EVALUATION.md)
+- [Performance Benchmarks](docs/PERFORMANCE_BENCHMARKS.md)
+- [Resume Evidence](docs/RESUME_EVIDENCE.md)
+
+## Limitations
+
+- All FinSight datasets and ML evaluations are synthetic; models are not calibrated for production fraud or lending decisions.
+- No `.pbix` binary file was generated because Power BI Desktop is not installed in the build environment; Power BI DAX, M scripts, schema, and validation SQL are provided instead.
+
+## Architecture diagram
+
+```mermaid
+flowchart LR
+  Web[React frontend] --> API[Express API]
+  Dashboard[React dashboard] --> API
+  API --> Trade[(Trading PostgreSQL)]
+  API --> Analytics[FastAPI]
+  Sources[CSV / JSON / Parquet] --> ETL[ETL pipeline]
+  ETL --> Warehouse[(Analytics warehouse)]
+  Analytics --> Warehouse
+  Analytics --> ML[ML and AI analyst]
+  Warehouse --> BI[Excel and Power BI]
 ```
 
-## Run Locally
-
-Start PostgreSQL first. Then open three PowerShell terminals from the project root.
-
-**1. Backend API**
-
-```powershell
-Set-Location backend
-$env:PORT = "3002"
-npm start
-```
-
-The API is available at `http://localhost:3002`. Confirm its database connection at `http://localhost:3002/health`; a healthy response includes `{"status":"ok","database":"connected"}`.
-
-**2. Dashboard**
-
-```powershell
-Set-Location dashboard
-$env:PORT = "3000"
-$env:REACT_APP_API_URL = "http://localhost:3002"
-$env:REACT_APP_FRONTEND_URL = "http://localhost:3001"
-npm start
-```
-
-Open `http://localhost:3000`.
-
-**3. Public website**
-
-```powershell
-Set-Location frontend
-$env:PORT = "3001"
-$env:REACT_APP_API_URL = "http://localhost:3002"
-$env:REACT_APP_DASHBOARD_URL = "http://localhost:3000"
-npm start
-```
-
-Open `http://localhost:3001`.
-
-Set the `REACT_APP_*` values before starting or building each React app. For deployment, point them to the deployed HTTPS origins instead of localhost.
-
-## Features
-
-- Public site pages for home, about, products, pricing, and support
-- Signup and signin with password hashing and server-side session cookies
-- Protected dashboard showing the signed-in user's name and initials avatar
-- Searchable watchlist with quote details and Buy/Sell order forms
-- Per-user order history, holdings, positions, and demo-funds history
-- BUY and SELL order processing that updates the order, holdings, and demo cash in a database transaction
-- Demo-funds add/withdraw operations with balance checks and transaction history
-- Account summary and holdings totals calculated from saved data
-- Apps page linking to dashboard sections
-
-Watchlist quotes are static sample data, not live market prices. Adding or withdrawing funds only changes a simulated balance. BUY/SELL actions are demo trading and do not reach a brokerage.
-
-## Data and API
-
-The backend uses PostgreSQL tables for users, holdings, positions, orders, demo balances, demo-funds transactions, and sessions. Account data is scoped to the authenticated user. Tables are created or updated from `backend/schema.sql` during API startup.
-
-Main API routes:
-
-| Method | Route | Purpose |
-| --- | --- | --- |
-| `GET` | `/health` | Check API and database connectivity |
-| `POST` | `/auth/signup` | Create an account and session |
-| `POST` | `/auth/login` | Sign in |
-| `GET` | `/auth/me` | Read the current session user |
-| `POST` | `/auth/logout` | End the session |
-| `GET` | `/allHoldings` | Read the signed-in user's holdings |
-| `GET` | `/allPositions` | Read the signed-in user's positions |
-| `GET` | `/allOrders` | Read the signed-in user's orders |
-| `POST` | `/newOrder` | Save and execute a demo BUY/SELL order |
-| `GET` | `/funds` | Read demo cash and transaction history |
-| `POST` | `/funds/deposit` | Add simulated funds |
-| `POST` | `/funds/withdraw` | Withdraw simulated funds |
-
-## Configuration
-
-Backend settings are loaded from the environment or `backend/.env`:
-
-- `DATABASE_URL`: PostgreSQL connection string
-- `SESSION_SECRET`: session signing secret
-- `PORT`: API port; defaults to `3002`
-- `CORS_ORIGINS`: allowed website/dashboard origins
-- `DATABASE_SSL`: set to `true` when required by the database host
-- `COOKIE_SECURE`, `COOKIE_SAME_SITE`, `TRUST_PROXY`: session cookie and proxy settings
-
-React apps support `REACT_APP_API_URL`, `REACT_APP_DASHBOARD_URL`, and `REACT_APP_FRONTEND_URL` as applicable.
-
-## Checks
-
-Run a production build for either React app:
-
-```powershell
-Set-Location frontend
-npm run build
-
-Set-Location ..\dashboard
-npm run build
-```
-
-Run the available React test scripts with:
-
-```powershell
-npm test
-```
-
-The backend has no test script currently; `node --check backend/server.js` checks its JavaScript syntax.
-
-## Troubleshooting
-
-The API does not listen on port `3002` unless its PostgreSQL connection succeeds. If the dashboard says it cannot reach the backend:
-
-- `ECONNREFUSED` from the backend usually means the PostgreSQL host or port in `DATABASE_URL` is not listening.
-- `password authentication failed` means the database username or password is not accepted by PostgreSQL.
-- Check the API terminal output and make sure the API health URL returns HTTP `200` before testing signup, signin, orders, or funds.
-
-In this workspace, the PostgreSQL service was found on port `5432`, while the inherited `DATABASE_URL` pointed to `5433`; trying port `5432` also required correcting the database credentials. No database password is included in this README.
+Deployment is manual. Historical model metrics are not current runtime guarantees.

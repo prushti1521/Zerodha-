@@ -1,0 +1,2 @@
+-r requirements-ml.txt
+sentence-transformers>=3.4,<6
