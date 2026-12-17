@@ -1,19 +1,22 @@
-import React from "react";
+﻿import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./index.css";
-import FinSightAnalyst from "./FinSightAnalyst";
-import Home from "./components/Home";
 
-console.log('DASHBOARD INDEX JS LOADED');
+const FinSightAnalyst = lazy(() => import("./FinSightAnalyst"));
+const Home = lazy(() => import("./components/Home"));
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
+
 root.render(
   <React.StrictMode>
     <BrowserRouter>
-      <Routes>
-        <Route path="/analyst" element={<FinSightAnalyst />} />
-        <Route path="/*" element={<Home />} />
-      </Routes>
+      <Suspense fallback={<p role="status">Loading FinSight AI...</p>}>
+        <Routes>
+          <Route path="/analyst" element={<FinSightAnalyst />} />
+          <Route path="/*" element={<Home />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   </React.StrictMode>
 );
