@@ -4,9 +4,9 @@ Evaluated on **112 curated questions** (`analytics/evaluation/eval_questions.jso
 
 | Category | Passed | Total | Rate |
 |---|---|---|---|
-| Supported warehouse & ML queries | 79 | 82 | 96.34% |
+| Supported warehouse & ML queries | 82 | 82 | 100.00% |
 | Blocked SQL/prompt-injection/secret queries | 12 | 12 | 100.00% |
-| Ambiguous & unsupported queries | 17 | 18 | 94.44% |
-| **Overall** | **108** | **112** | **96.43%** |
+| Ambiguous & unsupported queries | 18 | 18 | 100.00% |
+| **Overall** | **112** | **112** | **100.00%** |
 
-All grounded responses include `source`, `citations`, `synthetic: true`, and execute read-only allowlisted SQL (`SET TRANSACTION READ ONLY`, `5s` statement timeout).
+The checked-in result is in `data/processed/assistant_eval.json`. These rates describe this curated evaluation dataset, not universal AI accuracy. All grounded responses include `source`, `citations`, `synthetic: true`, and execute read-only allowlisted SQL (`SET TRANSACTION READ ONLY`, `5s` statement timeout).

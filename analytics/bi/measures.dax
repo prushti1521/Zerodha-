@@ -1,70 +1,196 @@
-// FinSight AI Synthetic Analytics — Power BI DAX Measures
-// Model: Star schema (dim_customer, dim_account, dim_date, dim_region, dim_channel, fact_transactions)
+// FinSight AI synthetic analytics semantic model.
+// Table names match the portable import workbook in docs/powerbi/.
 
-Transaction Count = COUNTROWS(fact_transactions)
+Total Transactions =
+COUNTROWS(FactTransactions)
 
-Transaction Value CAD = DIVIDE(SUM(fact_transactions[amount_cents]), 100)
+Total Transaction Value CAD =
+DIVIDE(SUM(FactTransactions[amount_cents]), 100, 0)
 
-Avg Ticket CAD = DIVIDE([Transaction Value CAD], [Transaction Count], 0)
+Average Transaction Value =
+DIVIDE([Total Transaction Value CAD], [Total Transactions], 0)
 
-Active Accounts = DISTINCTCOUNT(fact_transactions[account_id])
+Total Customers =
+DISTINCTCOUNT(DimCustomer[customer_id])
 
-Active Customers = DISTINCTCOUNT(dim_account[customer_id])
+Active Customers =
+CALCULATE(
+    DISTINCTCOUNT(DimAccount[customer_id]),
+    TREATAS(VALUES(FactTransactions[account_id]), DimAccount[account_id])
+)
+
+Active Accounts =
+DISTINCTCOUNT(FactTransactions[account_id])
+
+Active Accounts (Master) =
+CALCULATE(
+    DISTINCTCOUNT(DimAccount[account_id]),
+    DimAccount[status] = "ACTIVE"
+)
 
 Synthetic Fraud Count =
 CALCULATE(
-    [Transaction Count],
-    fact_transactions[synthetic_fraud] = TRUE()
+    [Total Transactions],
+    FactTransactions[synthetic_fraud] = TRUE()
 )
+
+Synthetic Fraud Rate =
+DIVIDE([Synthetic Fraud Count], [Total Transactions], 0)
 
 Synthetic Fraud Value CAD =
 CALCULATE(
-    [Transaction Value CAD],
-    fact_transactions[synthetic_fraud] = TRUE()
+    [Total Transaction Value CAD],
+    FactTransactions[synthetic_fraud] = TRUE()
 )
 
-Synthetic Fraud Rate % =
-DIVIDE([Synthetic Fraud Count], [Transaction Count], 0)
+Fraud Value Percentage =
+DIVIDE([Synthetic Fraud Value CAD], [Total Transaction Value CAD], 0)
 
-Prior Month Value CAD =
+Non-Fraud Transaction Count =
 CALCULATE(
-    [Transaction Value CAD],
-    DATEADD(dim_date[day], -1, MONTH)
+    [Total Transactions],
+    FactTransactions[synthetic_fraud] = FALSE()
 )
 
-MoM Value Growth % =
+Transactions per Customer =
+DIVIDE([Total Transactions], [Active Customers], 0)
+
+Transaction Value per Customer CAD =
+DIVIDE([Total Transaction Value CAD], [Active Customers], 0)
+
+Previous Month Transaction Value CAD =
+CALCULATE(
+    [Total Transaction Value CAD],
+    DATEADD(DimDate[day], -1, MONTH)
+)
+
+Month-over-Month Growth =
 DIVIDE(
-    [Transaction Value CAD] - [Prior Month Value CAD],
-    [Prior Month Value CAD],
+    [Total Transaction Value CAD] - [Previous Month Transaction Value CAD],
+    [Previous Month Transaction Value CAD],
     BLANK()
 )
 
-Rolling 7D Value CAD =
+Previous Quarter Transaction Value CAD =
 CALCULATE(
-    [Transaction Value CAD],
-    DATESINPERIOD(dim_date[day], MAX(dim_date[day]), -7, DAY)
+    [Total Transaction Value CAD],
+    DATEADD(DimDate[day], -1, QUARTER)
 )
 
-Rolling 30D Avg Daily Value CAD =
-AVERAGEX(
-    DATESINPERIOD(dim_date[day], MAX(dim_date[day]), -30, DAY),
-    [Transaction Value CAD]
-)
-
-Digital Channel Share % =
+Quarter-over-Quarter Growth =
 DIVIDE(
-    CALCULATE([Transaction Count], dim_channel[is_digital] = TRUE()),
-    [Transaction Count],
+    [Total Transaction Value CAD] - [Previous Quarter Transaction Value CAD],
+    [Previous Quarter Transaction Value CAD],
+    BLANK()
+)
+
+Previous Year Transaction Value CAD =
+CALCULATE(
+    [Total Transaction Value CAD],
+    DATEADD(DimDate[day], -1, YEAR)
+)
+
+Year-over-Year Growth =
+DIVIDE(
+    [Total Transaction Value CAD] - [Previous Year Transaction Value CAD],
+    [Previous Year Transaction Value CAD],
+    BLANK()
+)
+
+Year-to-Date Transaction Value CAD =
+TOTALYTD([Total Transaction Value CAD], DimDate[day])
+
+Running Transaction Value CAD =
+CALCULATE(
+    [Total Transaction Value CAD],
+    FILTER(
+        ALLSELECTED(DimDate[day]),
+        DimDate[day] <= MAX(DimDate[day])
+    )
+)
+
+Regional Contribution Percentage =
+DIVIDE(
+    [Total Transaction Value CAD],
+    CALCULATE([Total Transaction Value CAD], REMOVEFILTERS(DimRegion)),
     0
 )
 
-Pipeline Accepted Rows = SUM(pipeline_runs[accepted])
-
-Pipeline Rejected Rows = SUM(pipeline_runs[rejected])
-
-Quarantine Rejection Rate % =
+Channel Contribution Percentage =
 DIVIDE(
-    [Pipeline Rejected Rows],
-    [Pipeline Accepted Rows] + [Pipeline Rejected Rows],
+    [Total Transaction Value CAD],
+    CALCULATE([Total Transaction Value CAD], REMOVEFILTERS(DimChannel)),
     0
 )
+
+Total Pipeline Runs =
+COUNTROWS(PipelineRuns)
+
+Successful Pipeline Runs =
+CALCULATE(
+    [Total Pipeline Runs],
+    PipelineRuns[status] = "SUCCESS"
+)
+
+Pipeline Success Rate =
+DIVIDE([Successful Pipeline Runs], [Total Pipeline Runs], 0)
+
+Accepted Records =
+SUM(PipelineRuns[accepted])
+
+Rejected Records =
+SUM(PipelineRuns[rejected])
+
+Duplicate Records =
+SUM(PipelineRuns[duplicates_skipped])
+
+Data Acceptance Rate =
+DIVIDE(
+    [Accepted Records],
+    [Accepted Records] + [Rejected Records],
+    0
+)
+
+Financial Reconciliation Difference CAD =
+VAR LatestReconciliation =
+    CALCULATETABLE(
+        TOPN(
+            1,
+            Reconciliation,
+            Reconciliation[checked_at], DESC,
+            Reconciliation[reconciliation_id], DESC
+        ),
+        REMOVEFILTERS(Reconciliation)
+    )
+RETURN
+    DIVIDE(
+        SUMX(
+            LatestReconciliation,
+            Reconciliation[source_total_cents]
+                - Reconciliation[warehouse_total_cents]
+        ),
+        100,
+        0
+    )
+
+Financial Reconciliation Status =
+IF(
+    COUNTROWS(Reconciliation) = 0,
+    "NO DATA",
+    IF([Financial Reconciliation Difference CAD] = 0, "MATCHED", "MISMATCH")
+)
+
+Latest Pipeline Run =
+MAX(PipelineRuns[completed_at])
+
+Data Freshness Hours =
+VAR LastRun = [Latest Pipeline Run]
+RETURN
+    IF(
+        ISBLANK(LastRun),
+        BLANK(),
+        MAX(0, DATEDIFF(LastRun, UTCNOW(), MINUTE) / 60.0)
+    )
+
+AI Benchmark Pass Rate =
+MAX(AI_Benchmark[overall_pass_rate])

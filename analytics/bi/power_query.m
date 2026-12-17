@@ -1,5 +1,5 @@
 // Power Query M transformations for FinSight AI PostgreSQL Warehouse
-// Parameters: PgHost (e.g. "localhost"), PgDatabase (e.g. "finsight")
+// Parameters: PgHost (e.g. "127.0.0.1:54329"), PgDatabase (e.g. "finsight")
 // Credentials are supplied via Power BI Desktop Data Source Settings (never embedded in M).
 
 // 1. dim_region

@@ -1,21 +1,43 @@
 {
-  "model_name": "FinSight_Synthetic_Analytics",
+  "model_name": "FinSight_AI_Analytics",
   "schema_version": "2.0.0",
   "pbix_generated": false,
-  "pbix_note": "Power BI Desktop is not installed in the headless CI/build environment; import via PostgreSQL connector using power_query.m and measures.dax.",
+  "pbip_generated": false,
+  "pbix_note": "Power BI Desktop 2.161.732.0 is installed, but no native report artifact has been saved or validated yet.",
+  "portable_import_workbook": "docs/powerbi/FinSight_AI_Analytics_Source.xlsx",
+  "tables": [
+    "FactTransactions",
+    "DimCustomer",
+    "DimAccount",
+    "DimRegion",
+    "DimChannel",
+    "DimDate",
+    "PipelineRuns",
+    "Reconciliation",
+    "QuarantineReasons",
+    "FraudReviews",
+    "DataLineage",
+    "DataFreshness",
+    "SchemaVersions",
+    "AI_Benchmark",
+    "ModelEvaluation",
+    "BenchmarkSummary"
+  ],
   "relationships": [
-    {"from": "dim_region[region_code]", "to": "dim_customer[region]", "cardinality": "1:*", "cross_filter": "Single"},
-    {"from": "dim_customer[customer_id]", "to": "dim_account[customer_id]", "cardinality": "1:*", "cross_filter": "Single"},
-    {"from": "dim_account[account_id]", "to": "fact_transactions[account_id]", "cardinality": "1:*", "cross_filter": "Single"},
-    {"from": "dim_date[day]", "to": "fact_transactions[day]", "cardinality": "1:*", "cross_filter": "Single"},
-    {"from": "dim_channel[channel_code]", "to": "fact_transactions[channel]", "cardinality": "1:*", "cross_filter": "Single"}
+    {"from": "DimRegion[region_code]", "to": "DimCustomer[region]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "DimCustomer[customer_id]", "to": "DimAccount[customer_id]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "DimAccount[account_id]", "to": "FactTransactions[account_id]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "DimDate[day]", "to": "FactTransactions[day]", "cardinality": "1:*", "cross_filter": "Single"},
+    {"from": "DimChannel[channel_code]", "to": "FactTransactions[channel]", "cardinality": "1:*", "cross_filter": "Single"}
   ],
   "report_pages": [
-    {"page": "1. Executive Overview", "visuals": ["KPI Cards (Transaction Value CAD, Count, Active Accounts, Fraud Rate %)", "Monthly Value & MoM Growth Line/Combo Chart", "Channel Share Donut"]},
-    {"page": "2. Transaction Analysis", "visuals": ["Daily Rolling 7D & 30D Area Chart", "Channel Breakdown Matrix", "Ticket Size Distribution"]},
-    {"page": "3. Customer Activity", "visuals": ["Active Customers & Accounts Trend", "Cohort Retention Heatmap", "Segment Breakdown"]},
-    {"page": "4. Regional Trends", "visuals": ["Province Exposure Bar Chart (ON, BC, QC, AB)", "Regional Avg Ticket & Fraud Rate Table"]},
-    {"page": "5. Fraud Monitoring", "visuals": ["Synthetic Fraud Rate % by Month & Channel", "High-Value Fraud Outliers Table"]},
-    {"page": "6. Data Quality", "visuals": ["Pipeline Run History (Accepted vs Rejected)", "Reconciliation Status Card", "Quarantine Reason Breakdown"]}
-  ]
+    {"page": "1. Executive Financial Overview", "status": "specification", "visuals": ["Transaction value, count, active customers, active accounts, average transaction value, synthetic fraud rate", "Monthly value and transaction count trends", "Regional exposure and channel distribution", "Month-over-month growth and reconciliation status", "Date, region, and channel slicers"]},
+    {"page": "2. Transaction & Financial Analytics", "status": "specification", "visuals": ["Monthly and quarterly trends", "Transaction volume versus value", "Average ticket and amount distribution", "Running transaction value", "Transaction detail table"]},
+    {"page": "3. Regional & Channel Intelligence", "status": "specification", "visuals": ["Regional value, transaction count, contribution and fraud rate", "Channel value and count", "Digital versus physical comparison", "Region-by-channel matrix"]},
+    {"page": "4. Fraud & Risk Intelligence", "status": "specification", "visuals": ["Synthetic fraud count, rate, and value", "Fraud trends by time, region and channel", "Fraud alert review status", "Fraud model evaluation metrics"]},
+    {"page": "5. Customer & Account Intelligence", "status": "specification", "visuals": ["Customer and account KPIs", "Customer cohorts and activity", "RFM cluster distribution and silhouette score", "Churn model evaluation"]},
+    {"page": "6. ETL, Data Quality & Governance", "status": "specification", "visuals": ["Pipeline history and acceptance rate", "Source-to-warehouse reconciliation", "Quarantine reasons, schema version and lineage", "Isolated one-million-row benchmark summary"]},
+    {"page": "7. AI & Machine Learning Performance", "status": "specification", "visuals": ["AI Analyst benchmark pass rates", "Fraud, churn, forecasting, feedback, segmentation and educational credit-risk metrics", "Baseline comparisons, sample sizes and limitations"]}
+  ],
+  "semantic_model_status": "Source specifications only; relationships and measures have not been loaded into Power BI Desktop."
 }

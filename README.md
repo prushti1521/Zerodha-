@@ -20,7 +20,7 @@ docs/        Implementation report, security audit, data dictionary, ML/AI/BI & 
 - **Trading Backend**: Node.js 22, Express 4, `pg`, `bcryptjs`, `express-session`, `connect-pg-simple`, `cors`
 - **Analytics & ML**: Python 3.13, FastAPI, Uvicorn, `psycopg` 3, `pandas`, `pyarrow`, `scikit-learn`, `openpyxl`
 - **Database**: PostgreSQL 16 (separate `trading` and `analytics` schemas/databases)
-- **BI**: Power BI semantic model (`analytics/bi/measures.dax`, `power_query.m`, `model_schema.json`) & multi-sheet Excel workbooks
+- **BI**: Power BI source pack and warehouse exporter (`analytics/powerbi/export_powerbi.py`, `docs/powerbi/`) & multi-sheet Excel reporting
 
 ## Data Pipeline & Warehouse (`analytics/`)
 
@@ -35,6 +35,28 @@ docs/        Implementation report, security audit, data dictionary, ML/AI/BI & 
 - **NLP (`analytics/feedback.py`)**: Synthetic template-grouped feedback sentiment classifier (`StratifiedGroupKFold`, TF-IDF + Logistic Regression).
 - **Credit Risk (`analytics/credit.py`)**: Strictly educational synthetic logistic simulation.
 - **AI Analyst (`analytics/assistant.py`)**: Read-only retrieval over 11 approved warehouse/ML metrics with prompt-injection blocking, ambiguity detection, grounded numerical summaries, and optional OpenAI-compatible summarization (`analytics/llm.py`).
+
+## Power BI financial intelligence
+
+The Power BI source pack exports the operational PostgreSQL analytics warehouse and existing evaluation artifacts into a sanitized, portable Import-mode workbook. It includes the verified 2,000-transaction demo, dimensional tables, governance data, AI/ML evaluation metrics, and a separately scoped one-million-row benchmark summary.
+
+- [Power BI source pack and setup status](docs/powerbi/README.md)
+- [Portable source workbook](docs/powerbi/FinSight_AI_Analytics_Source.xlsx)
+- [Power BI theme](docs/powerbi/FinSight_Theme.json)
+- [Semantic model and relationships](docs/powerbi/DATA_MODEL.md)
+- [DAX measure catalog](docs/powerbi/DAX_MEASURES.md) and [copy-ready DAX](analytics/bi/measures.dax)
+- [Data dictionary](docs/powerbi/DATA_DICTIONARY.md)
+- [Evidence and current validation limits](docs/powerbi/VALIDATION_RESULTS.md)
+
+Refresh the workbook from the actual warehouse with:
+
+```powershell
+.\.venv\Scripts\python.exe analytics\powerbi\export_powerbi.py
+```
+
+Verified operational demo results are 2,000 transactions, CA$551,028.14 value, CA$275.51 average transaction, 160 transacting accounts, and 22 synthetic fraud flags (1.10%). Monthly, regional, and channel totals each reconcile to the warehouse with CA$0.00 discrepancy. All figures are synthetic and educational.
+
+**Native report status:** Power BI Desktop is installed, but a `.pbix`, `.pbip`, seven-page report, and rendered screenshots have not yet been created or validated. The source pack is ready for Desktop authoring; see the setup guide for the remaining Desktop steps.
 
 ## Security Measures
 
@@ -83,7 +105,7 @@ docs/        Implementation report, security audit, data dictionary, ML/AI/BI & 
 ## Limitations
 
 - All FinSight datasets and ML evaluations are synthetic; models are not calibrated for production fraud or lending decisions.
-- No `.pbix` binary file was generated because Power BI Desktop is not installed in the build environment; Power BI DAX, M scripts, schema, and validation SQL are provided instead.
+- A native `.pbix`/`.pbip` has not yet been created or validated; Power BI DAX, M scripts, source workbook, model specification, and reconciliation evidence are provided instead.
 
 ## Architecture diagram
 
