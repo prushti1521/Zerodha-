@@ -22,3 +22,5 @@ analytics/output/
 analytics/reports/
 playwright-report/
 test-results/
+
+/data/benchmark_1m/
