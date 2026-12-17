@@ -49,7 +49,7 @@ def _load_ml_metric(section: str) -> dict:
         if src.exists():
             from analytics.forecast import evaluate
             return evaluate(str(src))
-    if section == "segments":
+    if section in {"segments", "segmentation"}:
         src = Path("data/synthetic/transactions.csv")
         if src.exists():
             from analytics.customer_models import evaluate_segmentation
@@ -145,13 +145,13 @@ def answer(question: str):
         reverse=True,
     )
     score, metric = ranked[0]
-    if {"growth", "mom"} & q:
+    if {"growth", "mom"} & q or ({"expand", "expansion", "increase"} & q and {"month", "monthly"} & q):
         metric = "growth"
         score = max(score, 1.0)
     elif {"rfm", "segmentation", "silhouette"} & q:
         metric = "segments"
         score = max(score, 1.0)
-    if len(q) < 2 or score < 0.45 or (metric == ranked[0][1] and score - ranked[1][0] < 0.15) or not (q & _intent_tokens(DOCUMENTS[metric])):
+    if len(q) < 2 or score < 0.45 or (metric == ranked[0][1] and score - ranked[1][0] < 0.15) or not (q & _intent_tokens(DOCUMENTS[metric]) or (metric == "growth" and {"expand", "expansion", "increase"} & q)):
         return {
             "answer": (
                 "Unsupported or ambiguous question. Ask about transaction totals, monthly growth, "
